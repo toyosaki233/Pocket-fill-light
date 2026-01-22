@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <meta name="mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> <meta name="theme-color" content="#000000"> <meta name="format-detection" content="telephone=no"> <title>口袋补光板</title>
+    <style>
+        /* --- 基础重置 & 移动端优化 --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            /* 禁止长按选中文字/图片 (关键体验优化) */
+            -webkit-user-select: none; 
+            user-select: none;
+            /* 移除点击高亮 */
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* 禁止页面滚动 */
+            background-color: #000000;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+            /* 解决 iOS 橡皮筋回弹效果 */
+            overscroll-behavior: none; 
+        }
+
+        /* --- 核心光照层 --- */
+        #light-source {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #FFE4C4;
+            opacity: 0.8;
+            transition: background-color 0.3s ease, opacity 0.1s linear;
+            z-index: 1;
+            /* 硬件加速，提升移动端性能 */
+            transform: translateZ(0); 
+            will-change: opacity, background-color;
+        }
+
+        /* --- 提示文字 --- */
+        #hint {
+            position: absolute;
+            top: 40%; /* 稍微靠上，避开手指操作区 */
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(0, 0, 0, 0.3);
+            font-size: 14px;
+            text-align: center;
+            pointer-events: none;
+            z-index: 2;
+            opacity: 1;
+            transition: opacity 1s ease;
+            width: 100%;
+        }
+        
+        .dark-mode-hint #hint {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* --- 控制面板 --- */
+        #controls {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 88%; /* 稍微收窄一点，更有悬浮感 */
+            max-width: 400px;
+            background: rgba(20, 20, 20, 0.65);
+            backdrop-filter: blur(15px); /* 更强的毛玻璃 */
+            -webkit-backdrop-filter: blur(15px);
+            padding: 24px 20px;
+            border-radius: 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            z-index: 10;
+            transition: opacity 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            
+            /* 完美适配 iPhone 底部黑条区域 */
+            padding-bottom: max(20px, env(safe-area-inset-bottom));
+            bottom: max(30px, env(safe-area-inset-bottom));
+        }
+
+        #controls.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-50%) translateY(40px);
+        }
+
+        /* --- 亮度滑块 --- */
+        .slider-container {
+            width: 100%;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .slider-icon {
+            color: rgba(255,255,255,0.8);
+            font-size: 16px;
+            width: 30px;
+            text-align: center;
+        }
+
+        /* 重写 Range Input 样式以适应手指触摸 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+            outline: none;
+            margin: 0 12px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 28px; /* 加大触控面积 */
+            height: 28px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            border: 0.5px solid rgba(0,0,0,0.1);
+        }
+
+        /* --- 按钮区域 --- */
+        .color-actions {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px; /* Flex gap 布局 */
+        }
+
+        .preset-btn {
+            border: none;
+            outline: none;
+            padding: 12px 0; /* 增加高度 */
+            border-radius: 14px;
+            font-size: 13px;
+            font-weight: 600;
+            color: rgba(0,0,0,0.7);
+            flex: 1;
+            /* 解决移动端点击延迟 */
+            touch-action: manipulation; 
+        }
+        
+        /* 点击态反馈 */
+        .preset-btn:active {
+            opacity: 0.8;
+            transform: scale(0.96);
+        }
+
+        .btn-warm { background: linear-gradient(135deg, #FFB46B, #FF9E44); }
+        .btn-natural { background: linear-gradient(135deg, #FFE4C4, #FFD5A0); }
+        .btn-cold { background: linear-gradient(135deg, #D6EAFF, #B3D9FF); }
+
+        /* 彩色圆环 */
+        .color-picker-wrapper {
+            position: relative;
+            width: 44px; /* iOS 最小点击区域建议值 */
+            height: 44px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid rgba(255,255,255,0.3);
+            flex-shrink: 0;
+            background: conic-gradient(from 0deg, red, yellow, lime, aqua, blue, magenta, red);
+        }
+
+        input[type="color"] {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="light-source"></div>
+    <div id="hint">双击屏幕 开关控制台<br><span style="font-size:12px; opacity:0.7">屏幕将保持常亮</span></div>
+
+    <div id="controls">
+        <div class="slider-container">
+            <span class="slider-icon">🔅</span>
+            <input type="range" id="brightness-range" min="0" max="100" value="80">
+            <span class="slider-icon" style="font-size:20px">🔆</span>
+        </div>
+
+        <div class="color-actions">
+            <button class="preset-btn btn-warm" data-color="#FFB46B">暖光</button>
+            <button class="preset-btn btn-natural" data-color="#FFE4C4">自然</button>
+            <button class="preset-btn btn-cold" data-color="#D6EAFF">冷光</button>
+            
+            <div class="color-picker-wrapper">
+                <input type="color" id="custom-color" value="#FFE4C4">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const lightSource = document.getElementById('light-source');
+        const controls = document.getElementById('controls');
+        const brightnessRange = document.getElementById('brightness-range');
+        const customColorInput = document.getElementById('custom-color');
+        const presetBtns = document.querySelectorAll('.preset-btn');
+        const hint = document.getElementById('hint');
+        const body = document.body;
+
+        let isControlsVisible = true;
+        let wakeLock = null;
+
+        // --- 核心功能 1: 屏幕常亮 (Wake Lock API) ---
+        // 注意：此功能在大多数现代 Android 浏览器和 iOS 16.4+ (Safari) 有效
+        // 必须在 https 环境或 localhost 下运行
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    console.log('屏幕常亮已激活');
+                    
+                    // 如果用户切换了标签页再切回来，需要重新申请锁
+                    wakeLock.addEventListener('release', () => {
+                        console.log('屏幕常亮锁已释放');
+                    });
+                }
+            } catch (err) {
+                console.log(`${err.name}, ${err.message}`);
+            }
+        }
+
+        // 页面可见性改变时重新申请锁
+        document.addEventListener('visibilitychange', async () => {
+            if (wakeLock !== null && document.visibilityState === 'visible') {
+                await requestWakeLock();
+            }
+        });
+        
+        // 初次点击屏幕时申请 (浏览器策略要求用户交互后才能申请)
+        document.addEventListener('click', requestWakeLock, { once: true });
+
+
+        // --- 功能 2: 交互逻辑 ---
+        
+        // 亮度
+        brightnessRange.addEventListener('input', (e) => {
+            const opacity = e.target.value / 100;
+            lightSource.style.opacity = opacity;
+            if(opacity < 0.3) body.classList.add('dark-mode-hint');
+            else body.classList.remove('dark-mode-hint');
+        });
+
+        // 颜色预设
+        presetBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation(); // 防止冒泡触发双击逻辑
+                updateColor(btn.getAttribute('data-color'));
+            });
+        });
+
+        // 自定义颜色
+        customColorInput.addEventListener('input', (e) => updateColor(e.target.value));
+        
+        // 解决IOS上取色器点击穿透问题
+        customColorInput.addEventListener('click', (e) => e.stopPropagation());
+
+        function updateColor(color) {
+            lightSource.style.backgroundColor = color;
+            customColorInput.value = color;
+        }
+
+        // 双击逻辑 (优化版)
+        let lastTap = 0;
+        document.addEventListener('touchstart', (e) => {
+            // 如果点在控制面板内，忽略
+            if (controls.contains(e.target) && !controls.classList.contains('hidden')) return;
+
+            const currentTime = new Date().getTime();
+            const tapLength = currentTime - lastTap;
+            
+            if (tapLength < 300 && tapLength > 0) {
+                toggleControls();
+                e.preventDefault(); 
+            }
+            lastTap = currentTime;
+        });
+
+        function toggleControls() {
+            isControlsVisible = !isControlsVisible;
+            if (isControlsVisible) {
+                controls.classList.remove('hidden');
+                hint.style.opacity = '1';
+            } else {
+                controls.classList.add('hidden');
+                hint.style.opacity = '0';
+            }
+        }
+
+        // 自动隐藏提示
+        setTimeout(() => {
+            if(isControlsVisible) hint.style.opacity = '0';
+        }, 3500);
+
+    </script>
+</body>
+</html>

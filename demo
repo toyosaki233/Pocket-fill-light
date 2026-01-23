@@ -1,313 +1,1150 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    
-    <meta name="mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> <meta name="theme-color" content="#000000"> <meta name="format-detection" content="telephone=no"> <title>口袋补光板</title>
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0afdff" id="theme-color-meta">
+    <title>Pocket Color</title>
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg width='512' height='512' viewBox='0 0 512 512' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='106' y='40' width='300' height='432' rx='50' fill='%231D1D1F'/%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%230AFDFF'/%3E%3Cstop offset='100%25' stop-color='%23007AFF' stop-opacity='0.3'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect x='126' y='60' width='260' height='392' rx='35' fill='url(%23g)'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon"
+        href="data:image/svg+xml,%3Csvg width='512' height='512' viewBox='0 0 512 512' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='106' y='40' width='300' height='432' rx='50' fill='%231D1D1F'/%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%230AFDFF'/%3E%3Cstop offset='100%25' stop-color='%23007AFF' stop-opacity='0.3'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect x='126' y='60' width='260' height='392' rx='35' fill='url(%23g)'/%3E%3C/svg%3E">
     <style>
-        /* --- 基础重置 & 移动端优化 --- */
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.95);
+            --primary-color: #007aff;
+            --text-main: #1d1d1f;
+            --text-sub: #86868b;
+            --danger-color: #ff3b30;
+            --warning-color: #ff9500;
+            --card-bg: #f2f2f7;
+        }
+
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            /* 禁止长按选中文字/图片 (关键体验优化) */
-            -webkit-user-select: none; 
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
             user-select: none;
-            /* 移除点击高亮 */
-            -webkit-tap-highlight-color: transparent; 
+            -webkit-user-select: none;
         }
 
-        body, html {
+        body,
+        html {
             width: 100%;
-            height: 100%;
-            overflow: hidden; /* 禁止页面滚动 */
-            background-color: #000000;
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
-            /* 解决 iOS 橡皮筋回弹效果 */
-            overscroll-behavior: none; 
+            height: 100dvh;
+            overflow: hidden;
+            background-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            transition: background-color 0.1s linear;
         }
 
-        /* --- 核心光照层 --- */
-        #light-source {
-            position: absolute;
+        #bg-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100dvh;
+            background-color: #0afdff;
+            z-index: 0;
+            will-change: background-color, filter;
+        }
+
+        #dimmer-overlay {
+            position: fixed;
             top: 0;
             left: 0;
             width: 100%;
             height: 100%;
-            background-color: #FFE4C4;
-            opacity: 0.8;
-            transition: background-color 0.3s ease, opacity 0.1s linear;
+            background: #000;
+            opacity: 0;
+            pointer-events: none;
             z-index: 1;
-            /* 硬件加速，提升移动端性能 */
-            transform: translateZ(0); 
-            will-change: opacity, background-color;
+            transition: opacity 0.1s linear;
         }
 
-        /* --- 提示文字 --- */
+        #interaction-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            touch-action: manipulation;
+        }
+
         #hint {
             position: absolute;
-            top: 40%; /* 稍微靠上，避开手指操作区 */
+            top: 20%;
             left: 50%;
             transform: translate(-50%, -50%);
             color: rgba(0, 0, 0, 0.3);
-            font-size: 14px;
+            font-size: 13px;
+            font-weight: 500;
             text-align: center;
             pointer-events: none;
-            z-index: 2;
-            opacity: 1;
-            transition: opacity 1s ease;
+            z-index: 6;
+            transition: opacity 0.3s;
             width: 100%;
-        }
-        
-        .dark-mode-hint #hint {
-            color: rgba(255, 255, 255, 0.3);
+            text-shadow: 0 1px 1px rgba(255, 255, 255, 0.6);
         }
 
-        /* --- 控制面板 --- */
-        #controls {
+        #toast {
             position: fixed;
-            bottom: 30px;
+            top: 24px;
             left: 50%;
             transform: translateX(-50%);
-            width: 88%; /* 稍微收窄一点，更有悬浮感 */
-            max-width: 400px;
-            background: rgba(20, 20, 20, 0.65);
-            backdrop-filter: blur(15px); /* 更强的毛玻璃 */
-            -webkit-backdrop-filter: blur(15px);
-            padding: 24px 20px;
-            border-radius: 24px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(0, 0, 0, 0.85);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 16px;
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 1.6;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            text-align: center;
+            width: max-content;
+            max-width: 85%;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            white-space: normal;
+        }
+
+        #toast.show {
+            opacity: 1;
+        }
+
+        #toast svg {
+            width: 18px;
+            height: 18px;
+            fill: #0a84ff;
+            display: inline-block;
+            vertical-align: text-bottom;
+            margin: 0 2px;
+        }
+
+        #controls {
+            position: fixed;
+            bottom: max(24px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            width: 94%;
+            max-width: 440px;
+            background: var(--glass-bg);
+            border-radius: 28px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
             z-index: 10;
-            transition: opacity 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            
-            /* 完美适配 iPhone 底部黑条区域 */
-            padding-bottom: max(20px, env(safe-area-inset-bottom));
-            bottom: max(30px, env(safe-area-inset-bottom));
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
+            padding: 20px;
         }
 
         #controls.hidden {
             opacity: 0;
             pointer-events: none;
-            transform: translateX(-50%) translateY(40px);
+            transform: translateX(-50%) translateY(40px) scale(0.96);
         }
 
-        /* --- 亮度滑块 --- */
-        .slider-container {
-            width: 100%;
-            margin-bottom: 24px;
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 8px;
+            flex-wrap: nowrap;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 6px;
+            flex: 1;
+            overflow-x: auto;
+        }
+
+        .right-group {
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
         }
 
-        .slider-icon {
-            color: rgba(255,255,255,0.8);
-            font-size: 16px;
-            width: 30px;
-            text-align: center;
-        }
-
-        /* 重写 Range Input 样式以适应手指触摸 */
-        input[type=range] {
-            -webkit-appearance: none;
-            width: 100%;
-            height: 4px;
-            background: rgba(255,255,255,0.2);
-            border-radius: 2px;
-            outline: none;
-            margin: 0 12px;
-        }
-
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 28px; /* 加大触控面积 */
-            height: 28px;
-            border-radius: 50%;
-            background: #fff;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-            border: 0.5px solid rgba(0,0,0,0.1);
-        }
-
-        /* --- 按钮区域 --- */
-        .color-actions {
-            display: flex;
-            justify-content: space-between;
-            gap: 10px; /* Flex gap 布局 */
-        }
-
-        .preset-btn {
+        .action-btn {
+            background: rgba(0, 0, 0, 0.06);
             border: none;
-            outline: none;
-            padding: 12px 0; /* 增加高度 */
-            border-radius: 14px;
-            font-size: 13px;
+            color: var(--text-main);
+            padding: 8px 10px;
+            border-radius: 10px;
+            font-size: 12px;
             font-weight: 600;
-            color: rgba(0,0,0,0.7);
-            flex: 1;
-            /* 解决移动端点击延迟 */
-            touch-action: manipulation; 
+            white-space: nowrap;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
-        
-        /* 点击态反馈 */
-        .preset-btn:active {
+
+        .action-btn:active {
+            background: rgba(0, 0, 0, 0.12);
             opacity: 0.8;
-            transform: scale(0.96);
         }
 
-        .btn-warm { background: linear-gradient(135deg, #FFB46B, #FF9E44); }
-        .btn-natural { background: linear-gradient(135deg, #FFE4C4, #FFD5A0); }
-        .btn-cold { background: linear-gradient(135deg, #D6EAFF, #B3D9FF); }
+        .save-btn {
+            background: var(--primary-color);
+            color: #fff;
+        }
 
-        /* 彩色圆环 */
         .color-picker-wrapper {
             position: relative;
-            width: 44px; /* iOS 最小点击区域建议值 */
-            height: 44px;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
-            overflow: hidden;
-            border: 2px solid rgba(255,255,255,0.3);
             flex-shrink: 0;
             background: conic-gradient(from 0deg, red, yellow, lime, aqua, blue, magenta, red);
+            border: 2px solid #fff;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
         }
 
         input[type="color"] {
             position: absolute;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
+            top: -10px;
+            left: -10px;
+            width: 50px;
+            height: 50px;
             opacity: 0;
+        }
+
+        .info-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 0 2px;
+        }
+
+        .info-title {
+            font-size: 12px;
+            color: var(--text-sub);
+            font-weight: 600;
+        }
+
+        .hex-tag {
+            font-family: "Menlo", monospace;
+            font-size: 13px;
+            background: rgba(0, 0, 0, 0.05);
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+        }
+
+        .sliders-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            margin-bottom: 22px;
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 24px;
+        }
+
+        .slider-icon {
+            color: var(--text-sub);
+            font-size: 18px;
+            width: 24px;
+            text-align: center;
+            line-height: 1;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+            margin: 0;
+        }
+
+        #brightness-range {
+            background: linear-gradient(to right, #d1d1d6, #8e8e93);
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            border: 0.5px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .preset-btn {
+            aspect-ratio: 1;
+            width: 100%;
+            border: none;
+            border-radius: 16px;
+            position: relative;
+            overflow: hidden;
+            color: #fff !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+            font-size: 11px;
+            font-weight: 600;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 10px;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+        }
+
+        .preset-btn.active,
+        .preset-btn.temp-custom.has-color.active {
+            box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px var(--primary-color) !important;
+            z-index: 2;
+        }
+
+        .preset-btn.temp-custom {
+            border: 2px dashed #c7c7cc;
+            background: transparent;
+            color: #8e8e93 !important;
+            text-shadow: none;
+            justify-content: center;
+            padding: 0;
+            box-shadow: none;
+        }
+
+        .preset-btn.temp-custom::after {
+            content: "+";
+            font-size: 24px;
+            opacity: 0.5;
+        }
+
+        .preset-btn.temp-custom.has-color {
+            border: none;
+            justify-content: flex-end;
+            padding-bottom: 10px;
+            color: #fff !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+        }
+
+        .preset-btn.temp-custom.has-color::after {
+            content: none;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: #fff;
+            width: 85%;
+            max-width: 320px;
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+            max-height: 80vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal h3 {
+            margin-bottom: 16px;
+            font-size: 17px;
+            text-align: center;
+            color: #000;
+        }
+
+        .modal-input {
+            width: 100%;
+            background: #f2f2f7;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            font-size: 15px;
+            outline: none;
+        }
+
+        select.modal-input {
+            appearance: none;
+            background-color: #f2f2f7;
+        }
+
+        .modal-btns {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-cancel {
+            background: #f2f2f7;
+            color: #000;
+        }
+
+        .btn-confirm {
+            background: var(--primary-color);
+            color: #fff;
+        }
+
+        ul.help-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+
+        li.help-item {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .help-icon {
+            font-size: 20px;
+            min-width: 24px;
+            text-align: center;
+        }
+
+        .help-content h4 {
+            font-size: 15px;
+            margin-bottom: 4px;
+            font-weight: 600;
+            color: #000;
+        }
+
+        .help-content p {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .device-tip {
+            font-size: 12px;
+            color: var(--primary-color);
+            display: block;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        .help-tip {
+            font-size: 12px;
+            color: var(--warning-color);
+            margin-top: 6px;
+            display: block;
+            font-weight: 500;
+            line-height: 1.4;
+        }
+
+        /* 色库列表与操作按钮优化 */
+        #groups-list {
+            overflow-y: auto;
+            flex: 1;
+            padding-right: 4px;
+        }
+
+        .group-item {
+            background: #f2f2f7;
+            padding: 14px;
+            border-radius: 16px;
+            margin-bottom: 10px;
+            border: 2px solid transparent;
+        }
+
+        .group-item.active-group {
+            background: #fff;
+            border-color: var(--primary-color);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .group-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            height: 32px;
+        }
+
+        .group-title {
+            font-weight: 600;
+            font-size: 15px;
+            color: #000;
+            flex: 1;
+            display: flex;
+            align-items: center;
+        }
+
+        .group-count {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .group-colors {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .mini-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        /* ⚠️ 核心修复：操作栏布局 */
+        .group-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        /* 缩小间距 */
+        .lib-action-btn {
+            flex: 1;
+            border: none;
+            padding: 8px 0;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+            /* 禁止文字换行 */
+            min-width: 0;
+            /* 防止Flex子项溢出 */
+        }
+
+        .group-item.active-group .lib-action-btn {
+            background: #f2f2f7;
+        }
+
+        .btn-icon {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        .btn-del {
+            color: var(--danger-color);
+        }
+
+        /* ⚠️ 核心修复：找回删除确认按钮的样式 */
+        .btn-confirm-del {
+            background: var(--danger-color) !important;
+            color: #fff !important;
+        }
+
+        .btn-cancel-del {
+            background: #e5e5ea !important;
+            color: #000 !important;
+        }
+
+        /* UI美化：新建分组输入框 */
+        #create-container {
+            margin-top: 14px;
+            margin-bottom: 10px;
+        }
+
+        .create-group-btn {
+            width: 100%;
+            padding: 14px;
+            background: #fff;
+            border: 2px dashed #ccc;
+            border-radius: 16px;
+            color: var(--primary-color);
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .create-group-btn:active {
+            background: #f2f2f7;
+            transform: scale(0.98);
+        }
+
+        .create-input-wrapper {
+            animation: fadeIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .create-input {
+            width: 100%;
+            padding: 14px;
+            background: #f2f2f7;
+            border: 2px solid var(--primary-color);
+            border-radius: 16px;
+            color: #000;
+            font-size: 15px;
+            outline: none;
+            box-shadow: 0 4px 12px rgba(0, 122, 255, 0.15);
+        }
+
+        .create-tip {
+            font-size: 12px;
+            color: #86868b;
+            margin-top: 8px;
+            text-align: center;
+        }
+
+        /* UI美化：重命名输入框 */
+        .rename-input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--primary-color);
+            color: #000;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: inherit;
+            outline: none;
+            padding: 4px 0;
+            border-radius: 0;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media screen and (max-width: 360px) {
+            .action-btn {
+                padding: 6px 8px;
+                font-size: 11px;
+            }
+
+            #controls {
+                padding: 16px;
+            }
+
+            .lib-action-btn {
+                font-size: 11px;
+                padding: 6px 0;
+            }
+
+            /* 小屏微调 */
         }
     </style>
 </head>
+
 <body>
 
-    <div id="light-source"></div>
-    <div id="hint">双击屏幕 开关控制台<br><span style="font-size:12px; opacity:0.7">屏幕将保持常亮</span></div>
+    <div id="bg-layer"></div>
+    <div id="dimmer-overlay"></div>
+    <div id="interaction-layer"></div>
+    <div id="hint">双击空白处 隐藏/显示<br><span style="font-size:12px; opacity:0.6">屏幕常亮模式</span></div>
+    <div id="toast"></div>
 
     <div id="controls">
-        <div class="slider-container">
-            <span class="slider-icon">🔅</span>
-            <input type="range" id="brightness-range" min="0" max="100" value="80">
-            <span class="slider-icon" style="font-size:20px">🔆</span>
+        <div class="top-bar">
+            <div class="btn-group">
+                <button class="action-btn" id="help-btn">📘 说明</button>
+                <button class="action-btn" id="library-btn">📂 色库</button>
+                <button class="action-btn" id="fullscreen-btn">⛶ 全屏</button>
+            </div>
+            <div class="right-group">
+                <button class="action-btn save-btn" id="save-mode-btn">保存色号</button>
+                <div class="color-picker-wrapper">
+                    <input type="color" id="custom-color" value="#0afdff">
+                </div>
+            </div>
         </div>
 
-        <div class="color-actions">
-            <button class="preset-btn btn-warm" data-color="#FFB46B">暖光</button>
-            <button class="preset-btn btn-natural" data-color="#FFE4C4">自然</button>
-            <button class="preset-btn btn-cold" data-color="#D6EAFF">冷光</button>
-            
-            <div class="color-picker-wrapper">
-                <input type="color" id="custom-color" value="#FFE4C4">
+        <div class="info-bar">
+            <span class="info-title">当前颜色</span>
+            <span id="hex-tag" class="hex-tag">#0AFDFF</span>
+        </div>
+
+        <div class="sliders-wrapper">
+            <div class="slider-row">
+                <span class="slider-icon">🔅</span>
+                <input type="range" id="brightness-range" min="0" max="100" value="100">
+                <span class="slider-icon">🔆</span>
+            </div>
+            <div class="slider-row">
+                <span class="slider-icon">💧</span>
+                <input type="range" id="saturation-range" min="0" max="100" value="100">
+                <span class="slider-icon" style="color:var(--primary-color)">💧</span>
+            </div>
+        </div>
+
+        <div class="grid-container" id="color-grid"></div>
+    </div>
+
+    <div class="modal" id="help-modal">
+        <div class="modal-content">
+            <h3>使用指南</h3>
+            <ul class="help-list">
+                <li class="help-item">
+                    <span class="help-icon">💡</span>
+                    <div class="help-content">
+                        <h4>亮度调节</h4>
+                        <p>建议先调整<b>设备系统亮度</b>，再配合面板滑块微调。饱和度滑块可调节色彩鲜艳度。</p>
+                    </div>
+                </li>
+                <li class="help-item">
+                    <span class="help-icon">🎨</span>
+                    <div class="help-content">
+                        <h4>自定义与保存</h4>
+                        <p>点击右上角彩色圆环选择任意颜色。点击“保存色号”可存入您的自定义分组。</p>
+                    </div>
+                </li>
+                <li class="help-item">
+                    <span class="help-icon">📂</span>
+                    <div class="help-content">
+                        <h4>色库管理</h4>
+                        <p>支持新建分组、重命名及删除。点击[分享]可生成链接，发送给朋友即可一键导入。</p>
+                    </div>
+                </li>
+                <li class="help-item">
+                    <span class="help-icon">📱</span>
+                    <div class="help-content">
+                        <h4>沉浸模式</h4>
+                        <p><b>双击屏幕空白处</b>可隐藏/显示按钮。</p>
+                        <span class="device-tip">* iOS：点击底部分享图标 -> "添加到主屏幕"</span>
+                        <span class="device-tip">* 安卓：点击浏览器菜单 -> "添加到主屏幕/桌面"</span>
+                    </div>
+                </li>
+                <li class="help-item">
+                    <span class="help-icon">📤</span>
+                    <div class="help-content">
+                        <h4>跨设备备份与迁移</h4>
+                        <p>在色库中点击某分组的 [分享] 按钮，将生成的链接发送到新设备打开即可恢复。</p>
+                        <span class="help-tip">⚠️ 提示：数据仅保存在本机浏览器！清除缓存会丢失，请务必定期生成分享链接进行备份。</span>
+                    </div>
+                </li>
+            </ul>
+            <div class="modal-btns">
+                <button class="modal-btn btn-confirm" onclick="closeModal('help-modal')">知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="save-modal">
+        <div class="modal-content">
+            <h3>保存色号</h3>
+            <div
+                style="display:flex; align-items:center; gap:12px; margin-bottom:20px; background:#f2f2f7; padding:12px; border-radius:14px;">
+                <div id="preview-color-circle"
+                    style="width:40px; height:40px; border-radius:50%; background:#fff; border:1px solid rgba(0,0,0,0.1);">
+                </div>
+                <div style="display:flex; flex-direction:column;">
+                    <span style="font-size:12px; color:#8e8e93;">HEX Code</span>
+                    <span id="preview-color-hex"
+                        style="font-family:monospace; font-size:17px; font-weight:700;">#FFFFFF</span>
+                </div>
+            </div>
+            <div style="margin-bottom:6px; font-size:12px; color:#86868b; margin-left:4px;">名称 (限1-5字)</div>
+            <input type="text" id="color-name-input" class="modal-input" placeholder="例如: 樱花粉" maxlength="5">
+            <div style="margin-bottom:6px; font-size:12px; color:#86868b; margin-left:4px;">选择分组</div>
+            <select id="group-select" class="modal-input" onchange="checkNewGroupOption(this)"></select>
+            <div id="new-group-name-container" style="display:none;">
+                <input type="text" id="new-group-name-input" class="modal-input" placeholder="输入新分组名称">
+            </div>
+            <div class="modal-btns">
+                <button class="modal-btn btn-cancel" onclick="closeModal('save-modal')">取消</button>
+                <button class="modal-btn btn-confirm" id="confirm-save-btn">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="library-modal">
+        <div class="modal-content" style="max-height:85vh;">
+            <h3>色彩分组库</h3>
+            <div id="groups-list"></div>
+            <div class="modal-btns">
+                <button class="modal-btn btn-cancel" onclick="closeModal('library-modal')">关闭</button>
+                <button class="modal-btn" style="background:#f2f2f7; color:var(--danger-color);"
+                    onclick="resetDefaults()">重置数据</button>
             </div>
         </div>
     </div>
 
     <script>
-        const lightSource = document.getElementById('light-source');
-        const controls = document.getElementById('controls');
-        const brightnessRange = document.getElementById('brightness-range');
-        const customColorInput = document.getElementById('custom-color');
-        const presetBtns = document.querySelectorAll('.preset-btn');
-        const hint = document.getElementById('hint');
-        const body = document.body;
+        // --- Functions ---
+        function hexToHSL(H) {
+            let r = 0, g = 0, b = 0;
+            if (H.length == 4) { r = "0x" + H[1] + H[1]; g = "0x" + H[2] + H[2]; b = "0x" + H[3] + H[3]; }
+            else if (H.length == 7) { r = "0x" + H[1] + H[2]; g = "0x" + H[3] + H[4]; b = "0x" + H[5] + H[6]; }
+            r /= 255; g /= 255; b /= 255;
+            let cmin = Math.min(r, g, b), cmax = Math.max(r, g, b), delta = cmax - cmin;
+            let h = 0, s = 0, l = 0;
+            if (delta == 0) h = 0;
+            else if (cmax == r) h = ((g - b) / delta) % 6;
+            else if (cmax == g) h = (b - r) / delta + 2;
+            else h = (r - g) / delta + 4;
+            h = Math.round(h * 60); if (h < 0) h += 360;
+            l = (cmax + cmin) / 2; s = delta == 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+            return { h: h, s: s * 100, l: l * 100 };
+        }
 
-        let isControlsVisible = true;
-        let wakeLock = null;
+        function hslToHex(h, s, l) {
+            s /= 100; l /= 100;
+            let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
+            if (0 <= h && h < 60) { r = c; g = x; b = 0; }
+            else if (60 <= h && h < 120) { r = x; g = c; b = 0; }
+            else if (120 <= h && h < 180) { r = 0; g = c; b = x; }
+            else if (180 <= h && h < 240) { r = 0; g = x; b = c; }
+            else if (240 <= h && h < 300) { r = x; g = 0; b = c; }
+            else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
+            r = Math.round((r + m) * 255).toString(16); g = Math.round((g + m) * 255).toString(16); b = Math.round((b + m) * 255).toString(16);
+            if (r.length == 1) r = "0" + r; if (g.length == 1) g = "0" + g; if (b.length == 1) b = "0" + b;
+            return "#" + r + g + b;
+        }
 
-        // --- 核心功能 1: 屏幕常亮 (Wake Lock API) ---
-        // 注意：此功能在大多数现代 Android 浏览器和 iOS 16.4+ (Safari) 有效
-        // 必须在 https 环境或 localhost 下运行
-        async function requestWakeLock() {
-            try {
-                if ('wakeLock' in navigator) {
-                    wakeLock = await navigator.wakeLock.request('screen');
-                    console.log('屏幕常亮已激活');
-                    
-                    // 如果用户切换了标签页再切回来，需要重新申请锁
-                    wakeLock.addEventListener('release', () => {
-                        console.log('屏幕常亮锁已释放');
-                    });
+        const els = {
+            body: document.body, bgLayer: document.getElementById('bg-layer'),
+            controls: document.getElementById('controls'), dimmer: document.getElementById('dimmer-overlay'),
+            hint: document.getElementById('hint'), toast: document.getElementById('toast'),
+            grid: document.getElementById('color-grid'), colorInput: document.getElementById('custom-color'),
+            range: document.getElementById('brightness-range'), satRange: document.getElementById('saturation-range'),
+            themeMeta: document.getElementById('theme-color-meta'), hexTag: document.getElementById('hex-tag'),
+            saveBtn: document.getElementById('save-mode-btn'), libBtn: document.getElementById('library-btn'),
+            helpBtn: document.getElementById('help-btn'), fullBtn: document.getElementById('fullscreen-btn'),
+            interact: document.getElementById('interaction-layer')
+        };
+
+        let currentHSL = { h: 180, s: 100, l: 50 };
+        let groups = [];
+        let activeGroupIndex = 0;
+        let deleteStateIndex = null;
+        let tempCustomColor = null;
+        let currentHexStr = "#0AFDFF";
+
+        const Icons = {
+            view: `<svg class="btn-icon" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>`,
+            share: `<svg class="btn-icon" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>`,
+            edit: `<svg class="btn-icon" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>`,
+            trash: `<svg class="btn-icon" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`,
+            close: `<svg class="btn-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`
+        };
+
+        const defaultGroupsData = [
+            { id: 'default', name: "预设", colors: [{ name: "粉嫩色", value: "#f7bbcd" }, { name: "提亮肤色", value: "#0afdff" }, { name: "冷白皮", value: "#4089fb" }, { name: "油痘肌", value: "#7805fd" }, { name: "水光肌", value: "#feed02" }, { name: "自然光", value: "#fefefe" }, { name: "落日光", value: "#fc5400" }, { name: "氛围感", value: "#e80aee" }] },
+            { id: 'screen_test', name: "屏幕检测", colors: [{ name: "纯红", value: "#FF0000" }, { name: "纯绿", value: "#00FF00" }, { name: "纯蓝", value: "#0000FF" }, { name: "纯白", value: "#FFFFFF" }, { name: "纯黑", value: "#000000" }, { name: "青色", value: "#00FFFF" }, { name: "洋红", value: "#FF00FF" }, { name: "黄色", value: "#FFFF00" }] },
+            { id: 'cyberpunk', name: "赛博霓虹 (导入)", colors: [{ name: "赛博紫", value: "#ff00ff" }, { name: "故障蓝", value: "#00ffff" }, { name: "黑客绿", value: "#00ff00" }, { name: "警报红", value: "#ff0000" }, { name: "警示黄", value: "#ffff00" }, { name: "暮色橙", value: "#ff7f00" }, { name: "虚空紫", value: "#8a2be2" }, { name: "核心白", value: "#ffffff" }] },
+            { id: 'user_default', name: "自定义分组", colors: [] }
+        ];
+
+        function updateVisuals(hex) {
+            if (els.bgLayer) els.bgLayer.style.backgroundColor = hex;
+            document.body.style.backgroundColor = hex;
+            if (els.colorInput) els.colorInput.value = hex;
+            if (els.hexTag) els.hexTag.innerText = hex.toUpperCase();
+            if (els.themeMeta) els.themeMeta.setAttribute('content', hex);
+
+            const grayHex = hslToHex(currentHSL.h, 0, currentHSL.l);
+            const fullHex = hslToHex(currentHSL.h, 100, currentHSL.l);
+            if (els.satRange) els.satRange.style.background = `linear-gradient(to right, ${grayHex}, ${fullHex})`;
+        }
+
+        // 1. 输入源：取色器/滑块
+        function updateFromInput(hex) {
+            currentHSL = hexToHSL(hex);
+            if (els.satRange) els.satRange.value = currentHSL.s;
+            tempCustomColor = hex;
+            currentHexStr = hex;
+            updateVisuals(hex);
+            renderGrid();
+        }
+
+        function updateFromSlider() {
+            const hex = hslToHex(currentHSL.h, currentHSL.s, currentHSL.l);
+            tempCustomColor = hex;
+            currentHexStr = hex;
+            updateVisuals(hex);
+            renderGrid();
+        }
+
+        // 2. 输入源：预设点击
+        function updateFromPreset(hex) {
+            currentHSL = hexToHSL(hex);
+            if (els.satRange) els.satRange.value = currentHSL.s;
+            currentHexStr = hex;
+            updateVisuals(hex);
+            renderGrid();
+        }
+
+        // 提升为全局函数
+        window.renderLibrary = function () {
+            const list = document.getElementById('groups-list');
+            if (!list) return;
+            list.innerHTML = '';
+            groups.forEach((g, index) => {
+                const item = document.createElement('div');
+                item.className = 'group-item';
+                if (index === activeGroupIndex) item.classList.add('active-group');
+                const isSystem = (g.id === 'default' || g.id === 'screen_test');
+                const isDeleting = (deleteStateIndex === index);
+                let actionsHtml = '';
+                if (isDeleting) {
+                    actionsHtml = `<button class="lib-action-btn btn-cancel-del" onclick="cancelDelete()">${Icons.close} 取消</button><button class="lib-action-btn btn-confirm-del" onclick="confirmDelete(${index})">${Icons.trash} 确认删除</button>`;
+                } else {
+                    actionsHtml = `<button class="lib-action-btn" onclick="loadGroup(${index})">${Icons.view} 查看</button><button class="lib-action-btn" onclick="shareGroup(${index})">${Icons.share} 分享</button>${!isSystem ? `<button class="lib-action-btn" onclick="enableRenameMode(${index})">${Icons.edit} 重命名</button><button class="lib-action-btn btn-del" onclick="startDelete(${index})">${Icons.trash} 删除</button>` : ''}`;
                 }
-            } catch (err) {
-                console.log(`${err.name}, ${err.message}`);
-            }
-        }
-
-        // 页面可见性改变时重新申请锁
-        document.addEventListener('visibilitychange', async () => {
-            if (wakeLock !== null && document.visibilityState === 'visible') {
-                await requestWakeLock();
-            }
-        });
-        
-        // 初次点击屏幕时申请 (浏览器策略要求用户交互后才能申请)
-        document.addEventListener('click', requestWakeLock, { once: true });
-
-
-        // --- 功能 2: 交互逻辑 ---
-        
-        // 亮度
-        brightnessRange.addEventListener('input', (e) => {
-            const opacity = e.target.value / 100;
-            lightSource.style.opacity = opacity;
-            if(opacity < 0.3) body.classList.add('dark-mode-hint');
-            else body.classList.remove('dark-mode-hint');
-        });
-
-        // 颜色预设
-        presetBtns.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation(); // 防止冒泡触发双击逻辑
-                updateColor(btn.getAttribute('data-color'));
+                item.innerHTML = `<div class="group-header"><div class="group-title-box"><span class="group-title">${g.name}</span><span class="group-count">${g.colors.length}/8</span></div></div><div class="group-colors">${g.colors.slice(0, 8).map(c => `<div class="mini-color" style="background:${c.value}"></div>`).join('')}</div><div class="group-actions">${actionsHtml}</div>`;
+                list.appendChild(item);
             });
-        });
+            const createContainer = document.createElement('div');
+            createContainer.id = 'create-container';
+            createContainer.innerHTML = `<button class="create-group-btn" onclick="enableCreateMode()"><span>+</span> 新建分组</button>`;
+            list.appendChild(createContainer);
+        };
 
-        // 自定义颜色
-        customColorInput.addEventListener('input', (e) => updateColor(e.target.value));
-        
-        // 解决IOS上取色器点击穿透问题
-        customColorInput.addEventListener('click', (e) => e.stopPropagation());
+        function renderGrid() {
+            if (!els.grid) return;
+            els.grid.innerHTML = '';
+            const currentGroup = groups[activeGroupIndex] || groups[0];
+            let displayColors = [...currentGroup.colors];
 
-        function updateColor(color) {
-            lightSource.style.backgroundColor = color;
-            customColorInput.value = color;
+            // 只有当 tempCustomColor 存在时，才显示自定义按钮
+            if (tempCustomColor) {
+                displayColors.unshift({ name: "自定义", value: tempCustomColor, isTemp: true });
+                if (displayColors.length > 8) displayColors.pop();
+            }
+
+            const normalize = (h) => h ? h.toUpperCase() : '';
+            const activeHex = normalize(currentHexStr);
+
+            displayColors.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'preset-btn';
+
+                if (c.isTemp) {
+                    btn.classList.add('temp-custom');
+                    if (c.value) {
+                        btn.classList.add('has-color');
+                        btn.style.background = c.value;
+                        if (normalize(c.value) === activeHex) btn.classList.add('active');
+                    }
+                } else {
+                    btn.style.background = c.value;
+                    if (normalize(c.value) === activeHex) btn.classList.add('active');
+                }
+
+                const nameSpan = document.createElement('span');
+                nameSpan.innerText = c.name || (c.value ? c.value.toUpperCase() : "+");
+                btn.appendChild(nameSpan);
+
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    if (c.isTemp) {
+                        if (!c.value) {
+                            if (els.colorInput) els.colorInput.click();
+                        } else {
+                            updateFromInput(c.value);
+                        }
+                    } else {
+                        updateFromPreset(c.value);
+                    }
+                };
+                els.grid.appendChild(btn);
+            });
+            for (let i = displayColors.length; i < 8; i++) { const div = document.createElement('div'); div.style.background = 'rgba(0,0,0,0.05)'; div.style.borderRadius = '16px'; els.grid.appendChild(div); }
         }
 
-        // 双击逻辑 (优化版)
-        let lastTap = 0;
-        document.addEventListener('touchstart', (e) => {
-            // 如果点在控制面板内，忽略
-            if (controls.contains(e.target) && !controls.classList.contains('hidden')) return;
+        // --- 全局操作 ---
+        window.openModal = (id) => { document.getElementById(id).classList.add('show'); };
+        window.closeModal = (id) => { document.getElementById(id).classList.remove('show'); };
+        window.checkNewGroupOption = (select) => {
+            const container = document.getElementById('new-group-name-container');
+            container.style.display = (select.value === 'create_new_group_trigger') ? 'block' : 'none';
+            if (select.value === 'create_new_group_trigger') document.getElementById('new-group-name-input').focus();
+        };
+        window.startDelete = (index) => { deleteStateIndex = index; renderLibrary(); };
+        window.cancelDelete = () => { deleteStateIndex = null; renderLibrary(); };
+        window.confirmDelete = (index) => { groups.splice(index, 1); if (activeGroupIndex >= index) activeGroupIndex = 0; deleteStateIndex = null; saveData(); renderLibrary(); renderGrid(); };
+        window.loadGroup = (index) => { activeGroupIndex = index; if (groups[index].colors.length > 0) updateFromPreset(groups[index].colors[0].value); else renderGrid(); closeModal('library-modal'); };
+        window.enableCreateMode = () => { document.getElementById('create-container').innerHTML = `<div class="create-input-wrapper"><input type="text" id="new-group-input" class="create-input" placeholder="输入分组名..." onblur="confirmCreateGroup()" onkeydown="handleCreateKey(event)"><div class="create-tip">点击空白处保存</div></div>`; setTimeout(() => document.getElementById('new-group-input').focus(), 50); };
+        window.confirmCreateGroup = () => { const input = document.getElementById('new-group-input'); if (!input) return; const name = input.value.trim(); if (name) { groups.push({ id: Date.now(), name: name, colors: [] }); saveData(); renderLibrary(); const list = document.getElementById('groups-list'); setTimeout(() => list.scrollTop = list.scrollHeight, 100); } else { renderLibrary(); } };
+        window.handleCreateKey = (e) => { if (e.key === 'Enter') e.target.blur(); };
+        window.enableRenameMode = (index) => { const groupItems = document.querySelectorAll('.group-item'); const titleEl = groupItems[index].querySelector('.group-title'); titleEl.innerHTML = `<input type="text" id="rename-input-${index}" class="rename-input" value="${groups[index].name}" onblur="confirmRename(${index})" onkeydown="handleRenameKey(event, ${index})">`; setTimeout(() => { const input = document.getElementById(`rename-input-${index}`); input.focus(); input.select(); }, 50); };
+        window.confirmRename = (index) => { const input = document.getElementById(`rename-input-${index}`); if (!input) return; const newName = input.value.trim(); if (newName) { groups[index].name = newName; saveData(); } renderLibrary(); };
+        window.handleRenameKey = (e, index) => { if (e.key === 'Enter') e.target.blur(); };
+        window.resetDefaults = () => { if (confirm('恢复默认配置？自定义数据将丢失。')) { groups = JSON.parse(JSON.stringify(defaultGroupsData)); activeGroupIndex = 0; tempCustomColor = null; saveData(); renderLibrary(); renderGrid(); closeModal('library-modal'); } };
+        window.shareGroup = (index) => { const group = groups[index]; const encoded = btoa(encodeURIComponent(JSON.stringify(group))); const url = new URL(window.location.href); url.searchParams.set('import', encoded); const shareText = `备份链接已复制！\n发送到新设备打开即可恢复【${group.name}】`; if (navigator.share) { navigator.share({ title: '补光板色组', text: group.name, url: url.toString() }).catch(() => { navigator.clipboard.writeText(url.toString()).then(() => alert(shareText)); }); } else { navigator.clipboard.writeText(url.toString()).then(() => alert(shareText)); } };
 
-            const currentTime = new Date().getTime();
-            const tapLength = currentTime - lastTap;
-            
-            if (tapLength < 300 && tapLength > 0) {
-                toggleControls();
-                e.preventDefault(); 
+        function loadData() {
+            try {
+                const saved = localStorage.getItem('pocket_light_groups');
+                if (saved) {
+                    groups = JSON.parse(saved);
+                    const def = defaultGroupsData.find(g => g.id === 'default'); const loc = groups.find(g => g.id === 'default'); if (loc) loc.colors = def.colors;
+                    const scr = defaultGroupsData.find(g => g.id === 'screen_test'); const locScr = groups.find(g => g.id === 'screen_test');
+                    if (!locScr) groups.splice(1, 0, JSON.parse(JSON.stringify(scr))); else locScr.colors = scr.colors;
+                    defaultGroupsData.forEach(d => { if (!groups.find(g => g.id === d.id)) groups.push(JSON.parse(JSON.stringify(d))); });
+                } else { groups = JSON.parse(JSON.stringify(defaultGroupsData)); }
+            } catch (e) { groups = JSON.parse(JSON.stringify(defaultGroupsData)); }
+            renderGrid();
+            if (groups[0].colors[0]) updateFromPreset(groups[0].colors[0].value);
+        }
+        function saveData() { localStorage.setItem('pocket_light_groups', JSON.stringify(groups)); }
+
+        // --- 全屏处理逻辑 ---
+        function handleFullscreen() {
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            if (isIOS && !window.navigator.standalone) {
+                showToast('点击浏览器底部 <svg viewBox="0 0 24 24"><path d="M12 3L12 15M12 3L8 7M12 3L16 7M5 13L5 19L19 19L19 13" stroke="currentColor" fill="none" stroke-width="2.5"/></svg> 分享 -> "添加到主屏幕"<br><span style="opacity:0.8; font-size:12px; margin-top:4px; display:block;">即可享受全屏沉浸体验！</span>');
+                return;
             }
-            lastTap = currentTime;
-        });
-
-        function toggleControls() {
-            isControlsVisible = !isControlsVisible;
-            if (isControlsVisible) {
-                controls.classList.remove('hidden');
-                hint.style.opacity = '1';
+            if (!document.fullscreenElement) {
+                if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+                else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
             } else {
-                controls.classList.add('hidden');
-                hint.style.opacity = '0';
+                if (document.exitFullscreen) document.exitFullscreen();
             }
         }
 
-        // 自动隐藏提示
-        setTimeout(() => {
-            if(isControlsVisible) hint.style.opacity = '0';
-        }, 3500);
+        function showToast(html) {
+            if (!els.toast) return;
+            els.toast.innerHTML = html;
+            els.toast.classList.add('show');
+            setTimeout(() => els.toast.classList.remove('show'), 4000);
+        }
 
+        // --- 事件监听 ---
+        els.libBtn.onclick = () => { renderLibrary(); openModal('library-modal'); };
+        els.helpBtn.onclick = () => { openModal('help-modal'); };
+        els.fullBtn.onclick = handleFullscreen;
+
+        const handleColorInput = (e) => { updateFromInput(e.target.value); };
+        els.colorInput.addEventListener('input', handleColorInput);
+        els.colorInput.addEventListener('change', handleColorInput);
+
+        els.range.addEventListener('input', (e) => { const val = e.target.value / 100; els.dimmer.style.opacity = (1 - val) * 0.8; });
+        els.satRange.addEventListener('input', (e) => {
+            currentHSL.s = parseFloat(e.target.value);
+            updateFromSlider();
+        });
+
+        function togglePanel() {
+            els.controls.classList.toggle('hidden');
+            els.hint.style.opacity = els.controls.classList.contains('hidden') ? '0' : '1';
+        }
+
+        let lastTap = 0;
+        els.interact.addEventListener('touchstart', (e) => {
+            const cur = new Date().getTime();
+            if (cur - lastTap < 300) { e.preventDefault(); togglePanel(); }
+            lastTap = cur;
+        }, { passive: false });
+        els.interact.addEventListener('dblclick', togglePanel);
+
+        els.saveBtn.onclick = () => {
+            const currentHex = els.hexTag.innerText;
+            document.getElementById('preview-color-circle').style.background = currentHex;
+            document.getElementById('preview-color-hex').innerText = currentHex;
+            document.getElementById('color-name-input').value = '';
+            document.getElementById('new-group-name-container').style.display = 'none';
+            document.getElementById('new-group-name-input').value = '';
+
+            const groupSelect = document.getElementById('group-select'); groupSelect.innerHTML = '';
+            const editableGroups = groups.filter(g => g.id !== 'default' && g.id !== 'screen_test');
+            let hasAvailableGroup = false;
+            editableGroups.forEach(g => {
+                const option = document.createElement('option'); option.value = g.id;
+                const isFull = g.colors.length >= 8; option.text = `${g.name} ${isFull ? '(已满)' : `(${g.colors.length}/8)`}`;
+                if (isFull) option.disabled = true; else hasAvailableGroup = true;
+                groupSelect.appendChild(option);
+            });
+            const createOption = document.createElement('option'); createOption.value = 'create_new_group_trigger'; createOption.text = "+ 新建分组"; createOption.style.fontWeight = 'bold'; createOption.style.color = '#007aff'; groupSelect.appendChild(createOption);
+
+            const currentGroup = groups[activeGroupIndex] || groups[0];
+            if (currentGroup.id !== 'default' && currentGroup.id !== 'screen_test' && currentGroup.colors.length < 8) { groupSelect.value = currentGroup.id; }
+            else if (hasAvailableGroup) { const firstAvailable = editableGroups.find(g => g.colors.length < 8); if (firstAvailable) groupSelect.value = firstAvailable.id; }
+            else { groupSelect.value = 'create_new_group_trigger'; document.getElementById('new-group-name-container').style.display = 'block'; }
+            openModal('save-modal');
+        };
+
+        document.getElementById('confirm-save-btn').onclick = () => {
+            const nameInput = document.getElementById('color-name-input');
+            const selectedValue = document.getElementById('group-select').value;
+            let targetGroup;
+            if (selectedValue === 'create_new_group_trigger') {
+                const newGroupNameInput = document.getElementById('new-group-name-input');
+                let newGroupName = newGroupNameInput.value.trim() || "新分组";
+                targetGroup = { id: Date.now(), name: newGroupName, colors: [] };
+                groups.push(targetGroup);
+            } else { targetGroup = groups.find(g => g.id == selectedValue); }
+            if (!targetGroup || targetGroup.colors.length >= 8) { alert("分组无效或已满"); return; }
+
+            const currentHex = els.hexTag.innerText;
+            let finalName = nameInput.value.trim() || currentHex;
+            targetGroup.colors.push({ name: finalName, value: currentHex });
+            saveData();
+
+            activeGroupIndex = groups.indexOf(targetGroup);
+            updateFromPreset(currentHex);
+
+            els.hint.innerHTML = `已保存到：${targetGroup.name}`; els.hint.style.opacity = '1'; setTimeout(() => els.hint.style.opacity = '0', 1500); closeModal('save-modal');
+        };
+
+        async function wakeLock() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch { } }
+        document.addEventListener('click', wakeLock, { once: true });
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wakeLock(); });
+
+        loadData();
+        const importData = new URLSearchParams(window.location.search).get('import'); if (importData) { try { const newGroup = JSON.parse(decodeURIComponent(atob(importData))); if (confirm(`发现分享数据：【${newGroup.name}】\n是否导入？`)) { newGroup.id = Date.now(); if (newGroup.colors.length > 8) newGroup.colors = newGroup.colors.slice(0, 8); if (groups.find(g => g.name === newGroup.name)) newGroup.name += " (导入)"; groups.push(newGroup); saveData(); activeGroupIndex = groups.length - 1; tempCustomColor = null; if (newGroup.colors.length > 0) updateColor(newGroup.colors[0].value, true); window.history.replaceState({}, document.title, window.location.pathname); } } catch (e) { } }
+
+        setTimeout(() => els.hint.style.opacity = '0', 3000);
     </script>
 </body>
+
 </html>
